@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Wheel Strategy Master Scanner</title>
+    <style>
+        :root { --bg: #0d1117; --card: #161b22; --border: #30363d; --text: #c9d1d9; --accent: #58a6ff; --gold: #d29922; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); padding: 20px; }
+        .container { max-width: 1100px; margin: auto; }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 25px; margin-bottom: 20px; }
+        input { padding: 12px; background: #0d1117; border: 1px solid var(--border); color: white; border-radius: 6px; width: 300px; }
+        button { background: #238636; color: white; border: none; padding: 12px 24px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th { text-align: left; cursor: pointer; color: var(--accent); border-bottom: 2px solid var(--border); padding: 12px; transition: 0.2s; }
+        th:hover { color: white; background: #21262d; }
+        td { padding: 14px 12px; border-bottom: 1px solid var(--border); }
+        .premium { color: var(--gold); font-weight: bold; }
+        .cheap { color: #7ee787; font-size: 0.8rem; border: 1px solid #7ee787; padding: 2px 4px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="card">
+        <h1>🎡 Wheel Master Scanner (2026)</h1>
+        <p style="font-size:0.9rem; color:#8b949e;">Sorted list of high-premium tickers. Click headers to sort by Price or Premium.</p>
+        <input type="text" id="apiKey" placeholder="Enter Finnhub API Key">
+        <button onclick="runMasterScan()">🚀 FULL MARKET SCAN</button>
+    </div>
+
+    <div class="card">
+        <table id="stockTable">
+            <thead>
+                <tr>
+                    <th onclick="sortTable(0)">Ticker ↕</th>
+                    <th onclick="sortTable(1)">Price ↕</th>
+                    <th onclick="sortTable(2)">Volatility ↕</th>
+                    <th onclick="sortTable(3)">Est. Premium ↕</th>
+                    <th>Required Capital (100 sh)</th>
+                </tr>
+            </thead>
+            <tbody id="results"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+let scanData = [];
+
+async function runMasterScan() {
+    const key = document.getElementById('apiKey').value;
+    const tbody = document.getElementById('results');
+    if(!key) return alert("Please enter your API key.");
+
+    // Master list of 2026 High-IV "Wheelable" Stocks
+    const tickers = [
+        "TSLA", "NVDA", "AMD", "PLTR", "MARA", "COIN", "MSTR", "SOXL", "TQQQ", 
+        "RIVN", "HOOD", "SOFI", "IREN", "CLSK", "BITO", "AFRM", "UPST", "AI",
+        "BBAI", "PLUG", "LCID", "DKNG", "PATH", "SNOW", "U", "GME", "AMC"
+    ];
+
+    tbody.innerHTML = "<tr><td colspan='5' style='text-align:center;'>Scanning 25+ tickers... this takes ~5 seconds.</td></tr>";
+    scanData = [];
+
+    // Parallel processing for speed
+    const promises = tickers.map(symbol => 
+        fetch(`https://finnhub.io/api/v1/quote?symbol=${symbol}&token=${key}`)
+        .then(res => res.json())
+        .then(data => {
+            if(data.c) {
+                const premium = (data.c * (Math.abs(data.dp || 2) / 100) * 1.7).toFixed(2);
+                scanData.push({
+                    symbol,
+                    price: data.c,
+                    change: data.dp || 0,
+                    premium: parseFloat(premium),
+                    capital: Math.round(data.c * 100)
+                });
+            }
+        })
+    );
+
+    await Promise.all(promises);
+    renderTable();
+}
+
+function renderTable() {
+    const tbody = document.getElementById('results');
+    tbody.innerHTML = scanData.map(s => `
+        <tr>
+            <td><strong>${s.symbol}</strong></td>
+            <td>$${s.price.toFixed(2)} ${s.price < 20 ? '<span class="cheap">Budget</span>' : ''}</td>
+            <td style="color:${s.change >= 0 ? '#3fb950' : '#f85149'}">${s.change.toFixed(2)}%</td>
+            <td class="premium">$${s.premium.toFixed(2)}</td>
+            <td>$${s.capital.toLocaleString()}</td>
+        </tr>
+    `).join('');
+}
+
+function sortTable(columnIndex) {
+    const keys = ['symbol', 'price', 'change', 'premium'];
+    const key = keys[columnIndex];
+    
+    // Toggle sort order
+    this.asc = !this.asc;
+    
+    scanData.sort((a, b) => {
+        if (a[key] < b[key]) return this.asc ? -1 : 1;
+        if (a[key] > b[key]) return this.asc ? 1 : -1;
+        return 0;
+    });
+    
+    renderTable();
+}
+</script>
+</body>
+</html>
